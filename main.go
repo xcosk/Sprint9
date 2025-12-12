@@ -2,39 +2,152 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
 )
 
 const (
-	SIZE   = 100_000_000
-	CHUNKS = 8
+	SIZE   = 100_000_000 // Размер генерируемого слайса
+	CHUNKS = 8           // Количество частей для параллельной обработки
 )
 
-// generateRandomElements generates random elements.
+// generateRandomElements генерирует случайные целые положительные числа
+// и записывает их в созданный слайс. Функция принимает размер слайса
+// и возвращает слайс с данными. Обрабатывает крайние случаи, например,
+// если был передан размер слайса, равный 0.
 func generateRandomElements(size int) []int {
-	// ваш код здесь
+	// Обработка крайнего случая: размер слайса равен 0 или отрицательный
+	if size <= 0 {
+		return []int{}
+	}
+
+	data := make([]int, size)
+	// Создаём генератор случайных чисел с уникальным seed на основе текущего времени
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	for i := 0; i < size; i++ {
+		// Генерируем положительные целые числа (от 1 до 1_000_000_000)
+		data[i] = rng.Intn(1_000_000_000) + 1
+	}
+
+	return data
 }
 
-// maximum returns the maximum number of elements.
+// maximum находит максимальное число в слайсе, который передаётся в функцию,
+// и возвращает его. Обрабатывает все возможные крайние случаи, чтобы программа
+// не паниковала, когда они произойдут: пустой слайс, слайс с одним элементом и так далее.
 func maximum(data []int) int {
-	// ваш код здесь
+	// Обработка крайнего случая: пустой слайс
+	if len(data) == 0 {
+		return 0
+	}
+
+	// Обработка крайнего случая: слайс с одним элементом
+	if len(data) == 1 {
+		return data[0]
+	}
+
+	// Находим максимум, проходя по всем элементам слайса
+	max := data[0]
+	for i := 1; i < len(data); i++ {
+		if data[i] > max {
+			max = data[i]
+		}
+	}
+
+	return max
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
+// maxChunks находит максимальное значение, разделяя слайс на восемь частей
+// и находя максимум в каждой из них в отдельных горутинах. Все 8 максимальных
+// значений сохраняются в новом слайсе, среди которых также находится максимум.
 func maxChunks(data []int) int {
-	// ваш код здесь
+	// Обработка крайнего случая: пустой слайс
+	if len(data) == 0 {
+		return 0
+	}
+
+	// Обработка крайнего случая: слайс с одним элементом
+	if len(data) == 1 {
+		return data[0]
+	}
+
+	// Вычисляем размер каждого среза: длина слайса делится на количество частей (8)
+	chunkSize := len(data) / CHUNKS
+	// Создаём слайс для хранения максимумов из каждого среза
+	maxValues := make([]int, CHUNKS)
+	// Создаём WaitGroup для синхронизации горутин
+	var wg sync.WaitGroup
+	// Создаём мьютекс для безопасной записи в слайс максимумов
+	var mu sync.Mutex
+
+	// Запускаем цикл для создания 8 горутин
+	for i := 0; i < CHUNKS; i++ {
+		// Находим начальный индекс среза: переменная цикла умножается на размер среза
+		startIndex := i * chunkSize
+		// Находим конечный индекс среза: к начальному индексу прибавляется размер среза
+		endIndex := startIndex + chunkSize
+
+		// Обрабатываем последний чанк, чтобы включить оставшиеся элементы
+		if i == CHUNKS-1 {
+			endIndex = len(data)
+		}
+
+		// Увеличиваем счётчик WaitGroup перед запуском горутины
+		wg.Add(1)
+		// Запускаем анонимную функцию асинхронно (горутина)
+		go func(chunkIndex int, start int, end int) {
+			// Уменьшаем счётчик WaitGroup при завершении горутины
+			defer wg.Done()
+
+			// Проверка на корректность индексов
+			if start >= end || start >= len(data) {
+				maxValues[chunkIndex] = 0
+				return
+			}
+
+			// Находим максимум в текущем срезе
+			chunkMax := data[start]
+			for j := start + 1; j < end && j < len(data); j++ {
+				if data[j] > chunkMax {
+					chunkMax = data[j]
+				}
+			}
+
+			// Безопасно записываем максимум в слайс максимумов
+			mu.Lock()
+			maxValues[chunkIndex] = chunkMax
+			mu.Unlock()
+		}(i, startIndex, endIndex)
+	}
+
+	// Ожидаем завершения всех горутин
+	wg.Wait()
+
+	// Находим максимум среди всех максимумов из каждого среза и возвращаем его
+	return maximum(maxValues)
 }
 
 func main() {
-	fmt.Printf("Генерируем %d целых чисел", SIZE)
-	// ваш код здесь
+	// Создаём слайс с целыми положительными числами с помощью функции генерации данных
+	fmt.Printf("Генерируем %d целых чисел\n", SIZE)
+	data := generateRandomElements(SIZE)
+	fmt.Println("Генерация завершена")
 
+	// Находим максимальное значение в один поток и измеряем время выполнения
 	fmt.Println("Ищем максимальное значение в один поток")
-	// ваш код здесь
+	startTime := time.Now()
+	max := maximum(data)
+	elapsed := time.Since(startTime).Microseconds() // Время измеряем в микросекундах
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d мкс\n", max, elapsed)
 
-	fmt.Printf("Ищем максимальное значение в %d потоков", CHUNKS)
-	// ваш код здесь
+	// Находим максимальное значение в 8 потоков и измеряем время выполнения
+	fmt.Printf("Ищем максимальное значение в %d потоков\n", CHUNKS)
+	startTime = time.Now()
+	max = maxChunks(data)
+	elapsed = time.Since(startTime).Microseconds() // Время измеряем в микросекундах
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d мкс\n", max, elapsed)
 }
