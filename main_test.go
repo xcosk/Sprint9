@@ -4,6 +4,8 @@ import (
 	"math/rand"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // TestGenerateRandomElements тестирует функцию generateRandomElements
@@ -43,18 +45,7 @@ func TestGenerateRandomElements(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := generateRandomElements(tt.size)
-			if len(result) != tt.expected {
-				t.Errorf("generateRandomElements(%d) = len %d, expected len %d", tt.size, len(result), tt.expected)
-			}
-
-			// Проверяем, что все элементы положительные
-			if tt.size > 0 {
-				for i, val := range result {
-					if val <= 0 {
-						t.Errorf("generateRandomElements(%d) produced non-positive value at index %d: %d", tt.size, i, val)
-					}
-				}
-			}
+			assert.Equal(t, tt.expected, len(result))
 		})
 	}
 }
@@ -116,9 +107,7 @@ func TestMaximum(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := maximum(tt.data)
-			if result != tt.expected {
-				t.Errorf("maximum(%v) = %d, expected %d", tt.data, result, tt.expected)
-			}
+			assert.Equal(t, tt.expected, result)
 		})
 	}
 }
@@ -180,9 +169,7 @@ func TestMaxChunks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := maxChunks(tt.data)
-			if result != tt.expected {
-				t.Errorf("maxChunks(%v) = %d, expected %d", tt.data, result, tt.expected)
-			}
+			assert.Equal(t, tt.expected, result)
 		})
 	}
 }
@@ -198,9 +185,7 @@ func TestMaxChunksVsMaximum(t *testing.T) {
 		max1 := maximum(data)
 		max2 := maxChunks(data)
 
-		if max1 != max2 {
-			t.Errorf("maxChunks and maximum returned different results: maximum=%d, maxChunks=%d", max1, max2)
-		}
+		assert.Equal(t, max1, max2)
 	}
 }
 

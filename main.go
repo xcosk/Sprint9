@@ -12,7 +12,7 @@ const (
 	CHUNKS = 8           // Количество частей для параллельной обработки
 )
 
-// generateRandomElements генерирует случайные целые положительные числа
+// generateRandomElements генерирует случайные целые числа
 // и записывает их в созданный слайс. Функция принимает размер слайса
 // и возвращает слайс с данными. Обрабатывает крайние случаи, например,
 // если был передан размер слайса, равный 0.
@@ -27,8 +27,8 @@ func generateRandomElements(size int) []int {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	for i := 0; i < size; i++ {
-		// Генерируем положительные целые числа (от 1 до 1_000_000_000)
-		data[i] = rng.Intn(1_000_000_000) + 1
+		// Генерируем целые числа
+		data[i] = rng.Int()
 	}
 
 	return data
@@ -79,8 +79,6 @@ func maxChunks(data []int) int {
 	maxValues := make([]int, CHUNKS)
 	// Создаём WaitGroup для синхронизации горутин
 	var wg sync.WaitGroup
-	// Создаём мьютекс для безопасной записи в слайс максимумов
-	var mu sync.Mutex
 
 	// Запускаем цикл для создания 8 горутин
 	for i := 0; i < CHUNKS; i++ {
@@ -94,32 +92,21 @@ func maxChunks(data []int) int {
 			endIndex = len(data)
 		}
 
+		// Создаём готовый чанк для передачи в горутину
+		chunk := data[startIndex:endIndex]
+
 		// Увеличиваем счётчик WaitGroup перед запуском горутины
 		wg.Add(1)
 		// Запускаем анонимную функцию асинхронно (горутина)
-		go func(chunkIndex int, start int, end int) {
+		go func(chunkIndex int, chunkData []int) {
 			// Уменьшаем счётчик WaitGroup при завершении горутины
 			defer wg.Done()
 
-			// Проверка на корректность индексов
-			if start >= end || start >= len(data) {
-				maxValues[chunkIndex] = 0
-				return
-			}
-
 			// Находим максимум в текущем срезе
-			chunkMax := data[start]
-			for j := start + 1; j < end && j < len(data); j++ {
-				if data[j] > chunkMax {
-					chunkMax = data[j]
-				}
-			}
-
-			// Безопасно записываем максимум в слайс максимумов
-			mu.Lock()
+			chunkMax := maximum(chunkData)
+			// Записываем максимум в слайс максимумов
 			maxValues[chunkIndex] = chunkMax
-			mu.Unlock()
-		}(i, startIndex, endIndex)
+		}(i, chunk)
 	}
 
 	// Ожидаем завершения всех горутин
@@ -130,7 +117,7 @@ func maxChunks(data []int) int {
 }
 
 func main() {
-	// Создаём слайс с целыми положительными числами с помощью функции генерации данных
+	// Создаём слайс с целыми числами с помощью функции генерации данных
 	fmt.Printf("Генерируем %d целых чисел\n", SIZE)
 	data := generateRandomElements(SIZE)
 	fmt.Println("Генерация завершена")
